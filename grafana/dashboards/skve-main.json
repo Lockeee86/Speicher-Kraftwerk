@@ -7,7 +7,7 @@
  ],
  "timezone": "browser",
  "schemaVersion": 39,
- "version": 8,
+ "version": 9,
  "refresh": "30m",
  "time": {
   "from": "now-7d",
@@ -1293,6 +1293,55 @@
    "options": {
     "showHeader": true,
     "cellHeight": "md"
+   }
+  },
+  {
+   "title": "Ist-Leistung je Motor (gemessen)",
+   "type": "timeseries",
+   "datasource": {
+    "type": "postgres",
+    "uid": "skve-tsdb"
+   },
+   "gridPos": {
+    "h": 8,
+    "w": 24,
+    "x": 0,
+    "y": 93
+   },
+   "id": 27,
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "postgres",
+      "uid": "skve-tsdb"
+     },
+     "format": "time_series",
+     "rawQuery": true,
+     "rawSql": "SELECT pr.ts AS time, m.name AS metric, pr.kw AS value\nFROM chp_production pr JOIN chp_master m ON m.chp_id=pr.chp_id\nWHERE pr.ts > now() - interval '3 days' AND $__timeFilter(pr.ts)\nORDER BY pr.ts"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "kwatt",
+     "custom": {
+      "drawStyle": "line",
+      "lineInterpolation": "stepAfter",
+      "fillOpacity": 15,
+      "spanNulls": true
+     }
+    },
+    "overrides": []
+   },
+   "options": {
+    "legend": {
+     "displayMode": "list",
+     "placement": "bottom"
+    },
+    "tooltip": {
+     "mode": "multi",
+     "sort": "descending"
+    }
    }
   }
  ]

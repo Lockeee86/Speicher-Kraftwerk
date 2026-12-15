@@ -28,6 +28,15 @@ CREATE TABLE IF NOT EXISTS chp_schedule (
 );
 SELECT create_hypertable('chp_schedule', 'ts', if_not_exists => TRUE);
 
+-- Gemessene Ist-Stromproduktion je Motor (API: chp/{id}/production)
+CREATE TABLE IF NOT EXISTS chp_production (
+    ts        TIMESTAMPTZ   NOT NULL,   -- Messzeitpunkt (UTC)
+    chp_id    INTEGER       NOT NULL,
+    kw        DOUBLE PRECISION,         -- gemessene Leistung in kW
+    PRIMARY KEY (ts, chp_id)
+);
+SELECT create_hypertable('chp_production', 'ts', if_not_exists => TRUE);
+
 -- ---------------------------------------------------------------------------
 -- Stammdaten der Motoren (statisch, für Joins in Grafana)
 -- ---------------------------------------------------------------------------
@@ -77,3 +86,18 @@ SELECT
 FROM chp_schedule s
 JOIN chp_master m ON m.chp_id = s.chp_id
 LEFT JOIN prices p ON p.ts = s.ts AND p.series = 'DAA';
+
+-- Wie v_erloes, aber auf Basis der GEMESSENEN Produktion (chp_production).
+CREATE OR REPLACE VIEW v_erloes_ist AS
+SELECT
+    pr.ts,
+    pr.chp_id,
+    m.name,
+    m.section,
+    pr.kw,
+    p.eur_mwh,
+    pr.kw * 0.25 / 1000.0 * p.eur_mwh AS erloes_eur,
+    pr.kw * 0.25 / 1000.0             AS mwh
+FROM chp_production pr
+JOIN chp_master m ON m.chp_id = pr.chp_id
+LEFT JOIN prices p ON p.ts = pr.ts AND p.series = 'DAA';

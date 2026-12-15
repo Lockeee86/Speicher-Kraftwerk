@@ -140,6 +140,15 @@ CREATE TABLE IF NOT EXISTS chp_schedule (
 );
 SELECT create_hypertable('chp_schedule', 'ts', if_not_exists => TRUE);
 
+-- Gemessene Ist-Stromproduktion je Motor (API: chp/{id}/production).
+CREATE TABLE IF NOT EXISTS chp_production (
+    ts        TIMESTAMPTZ   NOT NULL,
+    chp_id    INTEGER       NOT NULL,
+    kw        DOUBLE PRECISION,
+    PRIMARY KEY (ts, chp_id)
+);
+SELECT create_hypertable('chp_production', 'ts', if_not_exists => TRUE);
+
 CREATE TABLE IF NOT EXISTS chp_master (
     chp_id    INTEGER PRIMARY KEY,
     name      TEXT NOT NULL,
@@ -186,6 +195,21 @@ SELECT
 FROM chp_schedule s
 JOIN chp_master m ON m.chp_id = s.chp_id
 LEFT JOIN prices p ON p.ts = s.ts AND p.series = 'DAA';
+
+-- Wie v_erloes, aber auf Basis der GEMESSENEN Produktion (chp_production).
+CREATE OR REPLACE VIEW v_erloes_ist AS
+SELECT
+    pr.ts,
+    pr.chp_id,
+    m.name,
+    m.section,
+    pr.kw,
+    p.eur_mwh,
+    pr.kw * 0.25 / 1000.0 * p.eur_mwh AS erloes_eur,
+    pr.kw * 0.25 / 1000.0             AS mwh
+FROM chp_production pr
+JOIN chp_master m ON m.chp_id = pr.chp_id
+LEFT JOIN prices p ON p.ts = pr.ts AND p.series = 'DAA';
 """
 
 
@@ -329,6 +353,19 @@ def upsert_chp(cur, chp_id: int, rows):
     execute_values(
         cur,
         "INSERT INTO chp_schedule (ts, chp_id, kw) VALUES %s "
+        "ON CONFLICT (ts, chp_id) DO UPDATE SET kw = EXCLUDED.kw",
+        data,
+    )
+    return len(data), max(d[0] for d in data)
+
+
+def upsert_production(cur, chp_id: int, rows):
+    if not rows:
+        return 0, None
+    data = [(datetime.fromtimestamp(t, timezone.utc), chp_id, v) for t, v in rows]
+    execute_values(
+        cur,
+        "INSERT INTO chp_production (ts, chp_id, kw) VALUES %s "
         "ON CONFLICT (ts, chp_id) DO UPDATE SET kw = EXCLUDED.kw",
         data,
     )
@@ -483,6 +520,23 @@ def run_once(conn):
             with conn.cursor() as c2:
                 set_state(c2, stream, None, str(e)[:200]); conn.commit()
             log.error("Fahrplan %d fehlgeschlagen: %s", chp_id, e)
+
+    # 3b) Gemessene Ist-Produktion je Motor (API: chp/{id}/production)
+    for chp_id in CHP_IDS:
+        stream = f"prod:{chp_id}"
+        try:
+            n, last = fetch_stream(
+                conn, cur, stream, f"/module/data-service/chp/{chp_id}/production",
+                lambda c, rows, cid=chp_id: upsert_production(c, cid, rows),
+                f"Produktion {chp_id}",
+            )
+            log.info("Produktion %d: %5d Werte (bis %s)", chp_id, n,
+                     last.isoformat() if last else "—")
+        except Exception as e:
+            conn.rollback()
+            with conn.cursor() as c2:
+                set_state(c2, stream, None, str(e)[:200]); conn.commit()
+            log.error("Produktion %d fehlgeschlagen: %s", chp_id, e)
 
     # 4) Gasspeicher-Füllstand (optional, nur wenn SKVE_GAS_STORAGE_ID gesetzt)
     if GAS_STORAGE_ID:
