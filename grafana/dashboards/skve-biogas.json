@@ -7,7 +7,7 @@
  ],
  "timezone": "browser",
  "schemaVersion": 39,
- "version": 3,
+ "version": 4,
  "refresh": "5m",
  "time": {
   "from": "now-1d/d",
@@ -146,7 +146,7 @@
     },
     "colorMode": "value",
     "graphMode": "none",
-    "textMode": "value_and_name"
+    "textMode": "value"
    }
   },
   {
@@ -189,7 +189,7 @@
     },
     "colorMode": "none",
     "graphMode": "none",
-    "textMode": "value_and_name"
+    "textMode": "value"
    }
   },
   {
@@ -256,7 +256,7 @@
     },
     "colorMode": "value",
     "graphMode": "none",
-    "textMode": "value_and_name"
+    "textMode": "value"
    }
   },
   {
@@ -327,7 +327,7 @@
     },
     "colorMode": "value",
     "graphMode": "none",
-    "textMode": "value_and_name"
+    "textMode": "value"
    }
   },
   {
@@ -404,11 +404,19 @@
       "properties": [
        {
         "id": "custom.drawStyle",
-        "value": "bars"
+        "value": "line"
+       },
+       {
+        "id": "custom.lineInterpolation",
+        "value": "stepAfter"
        },
        {
         "id": "custom.fillOpacity",
-        "value": 55
+        "value": 35
+       },
+       {
+        "id": "custom.lineWidth",
+        "value": 1
        },
        {
         "id": "color",
@@ -521,5 +529,35 @@
     }
    }
   }
- ]
+ ],
+ "annotations": {
+  "list": [
+   {
+    "builtIn": 1,
+    "datasource": {
+     "type": "grafana",
+     "uid": "-- Grafana --"
+    },
+    "enable": true,
+    "hide": true,
+    "iconColor": "rgba(0,211,255,1)",
+    "name": "Annotations & Alerts",
+    "type": "dashboard"
+   },
+   {
+    "name": "Jetzt",
+    "enable": true,
+    "hide": false,
+    "iconColor": "#f2c14e",
+    "datasource": {
+     "type": "postgres",
+     "uid": "skve-tsdb"
+    },
+    "target": {
+     "rawSql": "SELECT now() AS time, 'Jetzt' AS text",
+     "format": "table"
+    }
+   }
+  ]
+ }
 }
