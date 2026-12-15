@@ -7,11 +7,11 @@
  ],
  "timezone": "browser",
  "schemaVersion": 39,
- "version": 1,
+ "version": 2,
  "refresh": "5m",
  "time": {
-  "from": "now-12h",
-  "to": "now+36h"
+  "from": "now-1d/d",
+  "to": "now+2d/d"
  },
  "panels": [
   {
