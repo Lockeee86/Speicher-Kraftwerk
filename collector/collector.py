@@ -73,12 +73,9 @@ CHUNK_PAUSE_SEC = float(os.environ.get("CHUNK_PAUSE_SEC", "0.5"))
 # Nach abgeschlossenem Backfill wieder leeren, damit der normale Betrieb greift.
 BACKFILL_FROM = os.environ.get("SKVE_BACKFILL_FROM", "").strip()
 
-# Gasspeicher: Anlagen-ID für /module/gas-storage/{id}/gas-storages.
+# Gasspeicher: Standort-ID (site_id) für gas-storage/{site_id}/level.
 # Leer = Gasspeicher-Erfassung deaktiviert.
 GAS_STORAGE_ID = os.environ.get("SKVE_GAS_STORAGE_ID", "").strip()
-# Wie viele Tage Vergangenheit im Normalbetrieb je Lauf mitgezogen werden
-# (der Füllstand-Verlauf enthält auch eine Prognose voraus – daher rollierend).
-GAS_LOOKBACK_DAYS = int(os.environ.get("GAS_LOOKBACK_DAYS", "3"))
 
 logging.basicConfig(
     level=logging.INFO,
@@ -372,23 +369,11 @@ def upsert_production(cur, chp_id: int, rows):
     return len(data), max(d[0] for d in data)
 
 
-def extract_gas_series(payload: dict):
-    """Füllstand (%) aus timeSeries.customer_view (Ist + Prognose voraus)."""
-    cv = (payload.get("timeSeries") or {}).get("customer_view") or {}
-    times = cv.get("timestamps") or []
-    vals = cv.get("values") or []
-    return list(zip(times, vals))
-
-
 def upsert_gas(cur, rows):
+    """Gemessener Gasspeicher-Stand (API: gas-storage/{site_id}/level)."""
     if not rows:
         return 0, None
-    now = now_utc()
-    data = [
-        (datetime.fromtimestamp(t, timezone.utc), v,
-         datetime.fromtimestamp(t, timezone.utc) > now)
-        for t, v in rows
-    ]
+    data = [(datetime.fromtimestamp(t, timezone.utc), v, False) for t, v in rows]
     execute_values(
         cur,
         "INSERT INTO gas_storage (ts, level_pct, is_forecast) VALUES %s "
@@ -432,35 +417,17 @@ def fetch_stream(conn, cur, stream, path, upsert_fn, label):
 
 
 def fetch_gas_storage(conn, cur):
-    """Gasspeicher-Füllstand rollierend laden (Ist + Prognose-Kurve).
+    """Gemessenen Gasspeicher-Stand laden (API: gas-storage/{site_id}/level).
 
-    Bewusst ohne last_ts-Fenster: die Kurve enthält eine Prognose voraus; ein
-    fortgeschrittenes last_ts würde den nächsten Lauf ins Leere schieben.
-    Stattdessen festes Fenster [now - GAS_LOOKBACK_DAYS, now + horizon] (bzw. ab
-    BACKFILL_FROM). Idempotenter UPSERT, daher gefahrlos wiederholbar.
+    Standardformat times/values (nur Ist, keine Prognose), daher wie die anderen
+    Streams über fetch_stream mit last_ts-Fenster.
     """
-    stream = "gas:storage"
-    end = now_utc() + timedelta(days=FUTURE_HORIZON_DAYS)
-    if BACKFILL_FROM:
-        start = datetime.fromisoformat(BACKFILL_FROM).replace(tzinfo=timezone.utc)
-    else:
-        start = now_utc() - timedelta(days=GAS_LOOKBACK_DAYS)
-    path = f"/module/gas-storage/{GAS_STORAGE_ID}/gas-storages"
-    total = 0
-    last_overall = None
-    chunks = list(daterange_chunks(start, end, MAX_CHUNK_DAYS))
-    for i, (cs, ce) in enumerate(chunks):
-        payload = api_get(path, cs, ce)
-        rows = extract_gas_series(payload)
-        n, last = upsert_gas(cur, rows)
-        total += n
-        if last and (last_overall is None or last > last_overall):
-            last_overall = last
-        set_state(cur, stream, last_overall, "ok")
-        conn.commit()
-        if len(chunks) > 1 and CHUNK_PAUSE_SEC and i < len(chunks) - 1:
-            time.sleep(CHUNK_PAUSE_SEC)
-    return total, last_overall
+    return fetch_stream(
+        conn, cur, "gas:storage",
+        f"/module/data-service/gas-storage/{GAS_STORAGE_ID}/level",
+        lambda c, rows: upsert_gas(c, rows),
+        "Gasspeicher",
+    )
 
 
 # --------------------------------------------------------------------------- #

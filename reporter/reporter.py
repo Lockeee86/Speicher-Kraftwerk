@@ -136,13 +136,13 @@ def _motoren(cur, start, end):
         "       coalesce(max(s.kw),0) AS max_kw, "
         "       coalesce(count(*) FILTER (WHERE s.kw > 0)*0.25, 0) AS betriebsstunden "
         "FROM chp_master m "
-        "LEFT JOIN chp_schedule s ON s.chp_id = m.chp_id AND s.ts >= %s AND s.ts < %s "
+        "LEFT JOIN chp_production s ON s.chp_id = m.chp_id AND s.ts >= %s AND s.ts < %s "
         "GROUP BY m.name, m.section, m.nenn_kw ORDER BY mwh DESC",
         (start, end))
     rows = cur.fetchall()
-    # Spot-Erlös je Motor aus der View v_erloes.
+    # Spot-Erlös je Motor aus der View v_erloes_ist (gemessen).
     cur.execute(
-        "SELECT name, coalesce(sum(erloes_eur),0) FROM v_erloes "
+        "SELECT name, coalesce(sum(erloes_eur),0) FROM v_erloes_ist "
         "WHERE ts >= %s AND ts < %s GROUP BY name", (start, end))
     erl = {name: round(float(e), 2) for name, e in cur.fetchall()}
     out = []
@@ -161,7 +161,7 @@ def _motoren(cur, start, end):
 def _erloes(cur, start, end):
     row = _one(cur,
                "SELECT coalesce(sum(erloes_eur),0), coalesce(sum(mwh),0) "
-               "FROM v_erloes WHERE ts >= %s AND ts < %s", (start, end))
+               "FROM v_erloes_ist WHERE ts >= %s AND ts < %s", (start, end))
     return {"erloes_eur": round(float(row[0]), 2), "mwh": round(float(row[1]), 3)}
 
 
