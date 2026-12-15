@@ -7,7 +7,7 @@
  ],
  "timezone": "browser",
  "schemaVersion": 39,
- "version": 11,
+ "version": 12,
  "refresh": "30m",
  "time": {
   "from": "now-7d",
@@ -1345,7 +1345,7 @@
    }
   },
   {
-   "title": "Gasspeicher-Stand",
+   "title": "Gasspeicher-Füllstand (%)",
    "type": "timeseries",
    "datasource": {
     "type": "postgres",
@@ -1367,7 +1367,7 @@
      },
      "format": "time_series",
      "rawQuery": true,
-     "rawSql": "SELECT ts AS time, level_pct AS \"Gasspeicher\"\nFROM gas_storage WHERE NOT is_forecast AND $__timeFilter(ts)\nORDER BY ts"
+     "rawSql": "SELECT ts AS time, level_pct AS \"Füllstand %\"\nFROM gas_storage WHERE NOT is_forecast AND $__timeFilter(ts)\nORDER BY ts"
     }
    ],
    "fieldConfig": {
@@ -1377,7 +1377,10 @@
       "lineInterpolation": "stepAfter",
       "fillOpacity": 20,
       "spanNulls": true
-     }
+     },
+     "unit": "percent",
+     "min": 0,
+     "max": 100
     },
     "overrides": []
    },
