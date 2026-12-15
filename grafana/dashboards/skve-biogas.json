@@ -7,7 +7,7 @@
  ],
  "timezone": "browser",
  "schemaVersion": 39,
- "version": 2,
+ "version": 3,
  "refresh": "5m",
  "time": {
   "from": "now-1d/d",
@@ -54,11 +54,11 @@
       "mode": "absolute",
       "steps": [
        {
-        "color": "green",
+        "color": "red",
         "value": null
        },
        {
-        "color": "#8bc34a",
+        "color": "orange",
         "value": 90
        },
        {
@@ -66,11 +66,11 @@
         "value": 130
        },
        {
-        "color": "orange",
+        "color": "#8bc34a",
         "value": 160
        },
        {
-        "color": "red",
+        "color": "green",
         "value": 185
        }
       ]
@@ -295,19 +295,23 @@
       "mode": "absolute",
       "steps": [
        {
-        "color": "green",
+        "color": "red",
         "value": null
+       },
+       {
+        "color": "orange",
+        "value": 90
        },
        {
         "color": "#e7d24a",
         "value": 130
        },
        {
-        "color": "orange",
+        "color": "#8bc34a",
         "value": 160
        },
        {
-        "color": "red",
+        "color": "green",
         "value": 185
        }
       ]
