@@ -88,7 +88,13 @@ JOIN chp_master m ON m.chp_id = s.chp_id
 LEFT JOIN prices p ON p.ts = s.ts AND p.series = 'DAA';
 
 -- Wie v_erloes, aber auf Basis der GEMESSENEN Produktion (chp_production).
+-- Messung ist hochaufgelöst (~10 s) -> erst auf 15-min mitteln (Preisraster).
 CREATE OR REPLACE VIEW v_erloes_ist AS
+WITH prod15 AS (
+    SELECT time_bucket('15 minutes', ts) AS ts, chp_id, avg(kw) AS kw
+    FROM chp_production
+    GROUP BY 1, 2
+)
 SELECT
     pr.ts,
     pr.chp_id,
@@ -98,6 +104,6 @@ SELECT
     p.eur_mwh,
     pr.kw * 0.25 / 1000.0 * p.eur_mwh AS erloes_eur,
     pr.kw * 0.25 / 1000.0             AS mwh
-FROM chp_production pr
+FROM prod15 pr
 JOIN chp_master m ON m.chp_id = pr.chp_id
 LEFT JOIN prices p ON p.ts = pr.ts AND p.series = 'DAA';

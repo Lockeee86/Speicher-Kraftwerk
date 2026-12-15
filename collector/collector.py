@@ -194,7 +194,14 @@ JOIN chp_master m ON m.chp_id = s.chp_id
 LEFT JOIN prices p ON p.ts = s.ts AND p.series = 'DAA';
 
 -- Wie v_erloes, aber auf Basis der GEMESSENEN Produktion (chp_production).
+-- Die Messung kommt hochaufgelöst (~10 s); daher erst auf 15-min mitteln,
+-- damit sie zum Preisraster passt und kW*0.25h die Energie korrekt ergibt.
 CREATE OR REPLACE VIEW v_erloes_ist AS
+WITH prod15 AS (
+    SELECT time_bucket('15 minutes', ts) AS ts, chp_id, avg(kw) AS kw
+    FROM chp_production
+    GROUP BY 1, 2
+)
 SELECT
     pr.ts,
     pr.chp_id,
@@ -204,7 +211,7 @@ SELECT
     p.eur_mwh,
     pr.kw * 0.25 / 1000.0 * p.eur_mwh AS erloes_eur,
     pr.kw * 0.25 / 1000.0             AS mwh
-FROM chp_production pr
+FROM prod15 pr
 JOIN chp_master m ON m.chp_id = pr.chp_id
 LEFT JOIN prices p ON p.ts = pr.ts AND p.series = 'DAA';
 """
@@ -330,10 +337,20 @@ def extract_series(payload: dict):
     return r or []
 
 
+def _dedupe_by_ts(data):
+    """Doppelte Zeitstempel je Batch entfernen (API liefert vereinzelt Duplikate);
+    letzter Wert gewinnt. Sonst: 'ON CONFLICT cannot affect row a second time'."""
+    dd = {}
+    for row in data:
+        dd[row[0]] = row  # row[0] = ts; series/chp_id ist je Aufruf konstant
+    return list(dd.values())
+
+
 def upsert_prices(cur, series: str, rows):
     if not rows:
         return 0, None
-    data = [(datetime.fromtimestamp(t, timezone.utc), series, v) for t, v in rows]
+    data = _dedupe_by_ts(
+        [(datetime.fromtimestamp(t, timezone.utc), series, v) for t, v in rows])
     execute_values(
         cur,
         "INSERT INTO prices (ts, series, eur_mwh) VALUES %s "
@@ -346,7 +363,8 @@ def upsert_prices(cur, series: str, rows):
 def upsert_chp(cur, chp_id: int, rows):
     if not rows:
         return 0, None
-    data = [(datetime.fromtimestamp(t, timezone.utc), chp_id, v) for t, v in rows]
+    data = _dedupe_by_ts(
+        [(datetime.fromtimestamp(t, timezone.utc), chp_id, v) for t, v in rows])
     execute_values(
         cur,
         "INSERT INTO chp_schedule (ts, chp_id, kw) VALUES %s "
@@ -359,7 +377,8 @@ def upsert_chp(cur, chp_id: int, rows):
 def upsert_production(cur, chp_id: int, rows):
     if not rows:
         return 0, None
-    data = [(datetime.fromtimestamp(t, timezone.utc), chp_id, v) for t, v in rows]
+    data = _dedupe_by_ts(
+        [(datetime.fromtimestamp(t, timezone.utc), chp_id, v) for t, v in rows])
     execute_values(
         cur,
         "INSERT INTO chp_production (ts, chp_id, kw) VALUES %s "
@@ -373,7 +392,8 @@ def upsert_gas(cur, rows):
     """Gemessener Gasspeicher-Stand (API: gas-storage/{site_id}/level)."""
     if not rows:
         return 0, None
-    data = [(datetime.fromtimestamp(t, timezone.utc), v, False) for t, v in rows]
+    data = _dedupe_by_ts(
+        [(datetime.fromtimestamp(t, timezone.utc), v, False) for t, v in rows])
     execute_values(
         cur,
         "INSERT INTO gas_storage (ts, level_pct, is_forecast) VALUES %s "

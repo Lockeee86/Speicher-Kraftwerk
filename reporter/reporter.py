@@ -129,31 +129,27 @@ def _price_stats(cur, series, start, end):
 
 
 def _motoren(cur, start, end):
+    # Alles aus v_erloes_ist (gemessen, bereits auf 15-min gemittelt -> korrekte Energie).
     cur.execute(
         "SELECT m.name, m.section, m.nenn_kw, "
-        "       coalesce(sum(s.kw*0.25/1000.0),0) AS mwh, "
-        "       coalesce(avg(s.kw),0) AS avg_kw, "
-        "       coalesce(max(s.kw),0) AS max_kw, "
-        "       coalesce(count(*) FILTER (WHERE s.kw > 0)*0.25, 0) AS betriebsstunden "
+        "       coalesce(sum(e.mwh),0) AS mwh, "
+        "       coalesce(avg(e.kw),0) AS avg_kw, "
+        "       coalesce(max(e.kw),0) AS max_kw, "
+        "       coalesce(count(*) FILTER (WHERE e.kw > 0)*0.25, 0) AS betriebsstunden, "
+        "       coalesce(sum(e.erloes_eur),0) AS erloes_eur "
         "FROM chp_master m "
-        "LEFT JOIN chp_production s ON s.chp_id = m.chp_id AND s.ts >= %s AND s.ts < %s "
+        "LEFT JOIN v_erloes_ist e ON e.chp_id = m.chp_id AND e.ts >= %s AND e.ts < %s "
         "GROUP BY m.name, m.section, m.nenn_kw ORDER BY mwh DESC",
         (start, end))
-    rows = cur.fetchall()
-    # Spot-Erlös je Motor aus der View v_erloes_ist (gemessen).
-    cur.execute(
-        "SELECT name, coalesce(sum(erloes_eur),0) FROM v_erloes_ist "
-        "WHERE ts >= %s AND ts < %s GROUP BY name", (start, end))
-    erl = {name: round(float(e), 2) for name, e in cur.fetchall()}
     out = []
-    for name, section, nenn_kw, mwh, avg_kw, max_kw, bh in rows:
+    for name, section, nenn_kw, mwh, avg_kw, max_kw, bh, erloes in cur.fetchall():
         out.append({
             "name": name, "standort": section, "nenn_kw": int(nenn_kw),
             "mwh": round(float(mwh), 3), "avg_kw": round(float(avg_kw), 1),
             "max_kw": round(float(max_kw), 1),
             "betriebsstunden": round(float(bh), 2),
             "auslastung_pct": round(float(avg_kw) / nenn_kw * 100, 1) if nenn_kw else None,
-            "erloes_eur": erl.get(name, 0.0),
+            "erloes_eur": round(float(erloes), 2),
         })
     return out
 
