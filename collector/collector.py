@@ -225,12 +225,32 @@ def ensure_schema(conn):
     log.info("DB-Schema sichergestellt (Tabellen/Views vorhanden).")
 
 
+def _request(url, params, headers, retries=3):
+    """GET mit kleinem Retry bei transienten Fehlern (5xx / Netzwerk)."""
+    delay = 2.0
+    r = None
+    for i in range(retries):
+        try:
+            r = requests.get(url, params=params, headers=headers, timeout=60)
+        except requests.RequestException as e:
+            if i == retries - 1:
+                raise
+            log.info("Netzwerkfehler (%d/%d): %s – retry in %.0fs", i + 1, retries, e, delay)
+            time.sleep(delay); delay *= 2; continue
+        if r.status_code >= 500 and i < retries - 1:
+            log.info("Serverfehler %d (%d/%d) – retry in %.0fs",
+                     r.status_code, i + 1, retries, delay)
+            time.sleep(delay); delay *= 2; continue
+        return r
+    return r
+
+
 def api_get(path: str, start: datetime, end: datetime) -> dict:
     """GET mit x-api-key. Gibt geparstes JSON zurück oder wirft."""
     url = f"{API_BASE}{path}"
     params = {"start_date": epoch(start), "end_date": epoch(end)}
     headers = {"x-api-key": API_KEY, "Content-Type": "application/json"}
-    r = requests.get(url, params=params, headers=headers, timeout=60)
+    r = _request(url, params, headers)
     if r.status_code == 401:
         raise RuntimeError("401 – API-Key ungültig oder abgelaufen")
     if r.status_code == 403:
@@ -248,7 +268,7 @@ def api_get(path: str, start: datetime, end: datetime) -> dict:
                     # Fenster liegt komplett vor dem verfügbaren Zeitraum → leer.
                     return {}
                 params["start_date"] = min_start
-                r = requests.get(url, params=params, headers=headers, timeout=60)
+                r = _request(url, params, headers)
                 if r.ok:
                     return r.json()
                 body = r.text[:300]
