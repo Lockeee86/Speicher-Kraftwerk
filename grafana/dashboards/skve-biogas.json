@@ -7,7 +7,7 @@
  ],
  "timezone": "browser",
  "schemaVersion": 39,
- "version": 5,
+ "version": 6,
  "refresh": "5m",
  "time": {
   "from": "now-1d/d",
@@ -113,7 +113,7 @@
      },
      "format": "table",
      "rawQuery": true,
-     "rawSql": "SELECT coalesce(sum(kw),0) AS value FROM (\n  SELECT DISTINCT ON (chp_id) chp_id, kw FROM chp_production\n  WHERE ts > now() - interval '15 min' ORDER BY chp_id, ts DESC) t"
+     "rawSql": "SELECT coalesce(sum(kw),0) AS value FROM (\n  SELECT DISTINCT ON (chp_id) chp_id, kw FROM chp_production\n  WHERE ts > now() - interval '2 hours' ORDER BY chp_id, ts DESC) t"
     }
    ],
    "fieldConfig": {
@@ -552,7 +552,7 @@
      },
      "format": "table",
      "rawQuery": true,
-     "rawSql": "SELECT coalesce((SELECT kw FROM chp_production WHERE chp_id=502 AND ts > now()-interval '15 min' ORDER BY ts DESC LIMIT 1),0) AS value"
+     "rawSql": "SELECT coalesce((SELECT kw FROM chp_production WHERE chp_id=502 AND ts > now()-interval '2 hours' ORDER BY ts DESC LIMIT 1),0) AS value"
     }
    ],
    "fieldConfig": {
@@ -623,7 +623,7 @@
      },
      "format": "table",
      "rawQuery": true,
-     "rawSql": "SELECT coalesce((SELECT kw FROM chp_production WHERE chp_id=501 AND ts > now()-interval '15 min' ORDER BY ts DESC LIMIT 1),0) AS value"
+     "rawSql": "SELECT coalesce((SELECT kw FROM chp_production WHERE chp_id=501 AND ts > now()-interval '2 hours' ORDER BY ts DESC LIMIT 1),0) AS value"
     }
    ],
    "fieldConfig": {
@@ -694,7 +694,7 @@
      },
      "format": "table",
      "rawQuery": true,
-     "rawSql": "SELECT coalesce((SELECT kw FROM chp_production WHERE chp_id=500 AND ts > now()-interval '15 min' ORDER BY ts DESC LIMIT 1),0) AS value"
+     "rawSql": "SELECT coalesce((SELECT kw FROM chp_production WHERE chp_id=500 AND ts > now()-interval '2 hours' ORDER BY ts DESC LIMIT 1),0) AS value"
     }
    ],
    "fieldConfig": {
@@ -765,7 +765,7 @@
      },
      "format": "table",
      "rawQuery": true,
-     "rawSql": "SELECT coalesce((SELECT kw FROM chp_production WHERE chp_id=499 AND ts > now()-interval '15 min' ORDER BY ts DESC LIMIT 1),0) AS value"
+     "rawSql": "SELECT coalesce((SELECT kw FROM chp_production WHERE chp_id=499 AND ts > now()-interval '2 hours' ORDER BY ts DESC LIMIT 1),0) AS value"
     }
    ],
    "fieldConfig": {
