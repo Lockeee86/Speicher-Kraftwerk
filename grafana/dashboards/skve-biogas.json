@@ -7,7 +7,7 @@
  ],
  "timezone": "browser",
  "schemaVersion": 39,
- "version": 7,
+ "version": 8,
  "refresh": "5m",
  "time": {
   "from": "now-1d/d",
@@ -113,7 +113,7 @@
      },
      "format": "table",
      "rawQuery": true,
-     "rawSql": "SELECT coalesce(sum(kw),0) AS value FROM (\n  SELECT DISTINCT ON (chp_id) chp_id, kw FROM chp_production\n  WHERE ts > now() - interval '2 hours' ORDER BY chp_id, ts DESC) t"
+     "rawSql": "SELECT coalesce(sum(kw),0) AS value FROM (\n  SELECT DISTINCT ON (chp_id) chp_id, kw FROM chp_production\n  WHERE ts > now() - interval '30 min' ORDER BY chp_id, ts DESC) t"
     }
    ],
    "fieldConfig": {
